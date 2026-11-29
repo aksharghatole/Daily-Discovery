@@ -136,6 +136,7 @@ def test_scheduler_registers_local_time_job(monkeypatch):
         fields = {field.name: str(field) for field in jobs[0].trigger.fields}
         assert fields["hour"] == "0"
         assert fields["minute"] == "5"
+        assert jobs[0].misfire_grace_time == 12 * 60 * 60
     finally:
         if scheduler.running:
             scheduler.shutdown(wait=False)
