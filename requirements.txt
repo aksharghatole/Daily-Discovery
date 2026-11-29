@@ -10,3 +10,4 @@ APScheduler>=3.10,<4.0
 psycopg[binary]>=3.2,<4.0
 pytest>=8.0,<9.0
 plotly>=5.20,<7.0
+argon2-cffi>=23.1,<26
