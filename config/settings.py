@@ -19,6 +19,7 @@ def _as_bool(value: str | None, default: bool = False) -> bool:
 
 @dataclass(frozen=True)
 class Settings:
+    app_mode: str
     database_url: str
     app_timezone: str
     daily_notification_enabled: bool
@@ -41,22 +42,31 @@ def _as_list(value: str | None, default: list[str] | None = None) -> list[str]:
 def get_settings() -> Settings:
     """Load settings from the environment, with safe local defaults."""
 
+    app_mode = os.getenv("APP_ENV", "local").strip().lower()
+    if app_mode not in {"local", "hosted"}:
+        raise ValueError("APP_ENV must be either 'local' or 'hosted'.")
+    jwt_secret_key = os.getenv("JWT_SECRET_KEY", "dev-secret-key-change-me-in-production")
+    if app_mode == "hosted" and (
+        jwt_secret_key == "dev-secret-key-change-me-in-production"
+        or len(jwt_secret_key) < 32
+    ):
+        raise ValueError("Hosted mode requires a non-default JWT_SECRET_KEY of at least 32 characters.")
+
     default_database_url = "sqlite:///:memory:" if "PYTEST_CURRENT_TEST" in os.environ else "sqlite:///./data/daily_discovery.db"
     return Settings(
+        app_mode=app_mode,
         database_url=os.getenv("DATABASE_URL", default_database_url),
         app_timezone=os.getenv("APP_TIMEZONE", "UTC"),
         daily_notification_enabled=_as_bool(
             os.getenv("DAILY_NOTIFICATION_ENABLED")
         ),
         nasa_api_key=os.getenv("NASA_API_KEY", "DEMO_KEY"),
-        backend_host=os.getenv("BACKEND_HOST", "0.0.0.0"),
+        backend_host=os.getenv("BACKEND_HOST", "127.0.0.1"),
         backend_port=int(os.getenv("BACKEND_PORT", "8000")),
         cors_origins=_as_list(
             os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
         ),
-        jwt_secret_key=os.getenv(
-            "JWT_SECRET_KEY", "dev-secret-key-change-me-in-production"
-        ),
+        jwt_secret_key=jwt_secret_key,
         jwt_algorithm=os.getenv("JWT_ALGORITHM", "HS256"),
         access_token_expire_minutes=int(
             os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60")
