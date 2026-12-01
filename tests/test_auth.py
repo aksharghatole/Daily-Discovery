@@ -1,3 +1,6 @@
+from datetime import datetime, timedelta, timezone
+
+import jwt
 import importlib
 import os
 from pathlib import Path
@@ -147,3 +150,23 @@ def test_local_mode_preserves_anonymous_compatibility(monkeypatch):
     monkeypatch.setenv("APP_ENV", "local")
     response = client.get("/api/settings")
     assert response.status_code == 200
+
+
+def test_hosted_mode_rejects_a_signed_token_with_a_malformed_subject(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "hosted")
+    secret = "hosted-test-secret-that-is-long-enough-123"
+    monkeypatch.setenv("JWT_SECRET_KEY", secret)
+    now = datetime.now(timezone.utc)
+    token = jwt.encode(
+        {
+            "sub": "not-a-user-id",
+            "exp": now + timedelta(minutes=5),
+            "iat": now,
+            "type": "access",
+        },
+        secret,
+        algorithm="HS256",
+    )
+    response = client.get("/api/settings", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid token payload"
