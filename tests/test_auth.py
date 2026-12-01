@@ -188,4 +188,3 @@ def test_hosted_mode_requires_auth_for_user_owned_read_and_write_routes(monkeypa
     for method, path in user_owned_routes:
         response = client.request(method, path)
         assert response.status_code == 401, f"{method} {path}: {response.status_code} {response.text}"
-\n
