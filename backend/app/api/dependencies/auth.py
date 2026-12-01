@@ -66,6 +66,8 @@ def get_current_user_optional(
     db: Session = Depends(get_db),
 ) -> User | None:
     if credentials is None or not credentials.credentials:
+        if _settings().app_mode == "hosted":
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
         return None
 
     payload = decode_token(credentials.credentials)
