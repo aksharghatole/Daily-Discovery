@@ -82,8 +82,11 @@ streamlit run app.py
 
 ### FastAPI backend (Phase 1)
 
+For local development, bind the reload server to loopback so it is not exposed
+to other devices on the network:
+
 ```bash
-uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 The API docs are available at:
@@ -91,7 +94,9 @@ The API docs are available at:
 - http://localhost:8000/docs
 - http://localhost:8000/redoc
 
-See [docs/api.md](docs/api.md) for the endpoint catalog.
+See [docs/api.md](docs/api.md) for the endpoint catalog. For deployment, follow
+the [hosted backend security checklist](docs/hosted-security.md); do not use the
+development server or `--reload` in production.
 
 ### Automatic daily generation (Phase 4)
 
