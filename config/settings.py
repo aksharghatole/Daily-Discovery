@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 import os
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -52,6 +53,26 @@ def get_settings() -> Settings:
     ):
         raise ValueError("Hosted mode requires a non-default JWT_SECRET_KEY of at least 32 characters.")
 
+    cors_origins = _as_list(
+        os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+    )
+    if app_mode == "hosted":
+        if not cors_origins:
+            raise ValueError("Hosted mode requires at least one HTTPS CORS origin.")
+        for origin in cors_origins:
+            parsed = urlsplit(origin)
+            if (
+                origin == "*"
+                or parsed.scheme != "https"
+                or not parsed.hostname
+                or parsed.path not in {"", "/"}
+                or parsed.query
+                or parsed.fragment
+                or parsed.username
+                or parsed.password
+            ):
+                raise ValueError("Hosted CORS_ORIGINS must contain exact HTTPS origins without paths or wildcards.")
+
     default_database_url = "sqlite:///:memory:" if "PYTEST_CURRENT_TEST" in os.environ else "sqlite:///./data/daily_discovery.db"
     return Settings(
         app_mode=app_mode,
@@ -63,9 +84,7 @@ def get_settings() -> Settings:
         nasa_api_key=os.getenv("NASA_API_KEY", "DEMO_KEY"),
         backend_host=os.getenv("BACKEND_HOST", "127.0.0.1"),
         backend_port=int(os.getenv("BACKEND_PORT", "8000")),
-        cors_origins=_as_list(
-            os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
-        ),
+        cors_origins=cors_origins,
         jwt_secret_key=jwt_secret_key,
         jwt_algorithm=os.getenv("JWT_ALGORITHM", "HS256"),
         access_token_expire_minutes=int(
