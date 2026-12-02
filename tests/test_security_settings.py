@@ -25,3 +25,24 @@ def test_local_mode_uses_loopback_backend_binding(monkeypatch):
     monkeypatch.delenv("APP_ENV", raising=False)
     monkeypatch.delenv("BACKEND_HOST", raising=False)
     assert get_settings().backend_host == "127.0.0.1"
+
+
+@pytest.mark.parametrize("origins", [
+    "*",
+    "http://app.example.com",
+    "https://app.example.com/path",
+    "https://app.example.com, *",
+])
+def test_hosted_mode_rejects_insecure_or_non_origin_cors_values(monkeypatch, origins):
+    monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
+    monkeypatch.setenv("CORS_ORIGINS", origins)
+    with pytest.raises(ValueError, match="Hosted CORS_ORIGINS"):
+        get_settings()
+
+
+def test_hosted_mode_accepts_explicit_https_origins(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.com, https://admin.example.com")
+    assert get_settings().cors_origins == ["https://app.example.com", "https://admin.example.com"]
