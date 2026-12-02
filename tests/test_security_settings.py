@@ -5,6 +5,7 @@ from config.settings import get_settings
 
 def test_hosted_mode_rejects_missing_or_default_jwt_secret(monkeypatch):
     monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
     monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
     with pytest.raises(ValueError, match="Hosted mode requires"):
         get_settings()
@@ -16,6 +17,7 @@ def test_hosted_mode_rejects_missing_or_default_jwt_secret(monkeypatch):
 
 def test_hosted_mode_accepts_a_long_custom_jwt_secret(monkeypatch):
     monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
     monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
     settings = get_settings()
     assert settings.app_mode == "hosted"
@@ -35,6 +37,7 @@ def test_local_mode_uses_loopback_backend_binding(monkeypatch):
 ])
 def test_hosted_mode_rejects_insecure_or_non_origin_cors_values(monkeypatch, origins):
     monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
     monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
     monkeypatch.setenv("CORS_ORIGINS", origins)
     with pytest.raises(ValueError, match="Hosted CORS_ORIGINS"):
@@ -43,6 +46,7 @@ def test_hosted_mode_rejects_insecure_or_non_origin_cors_values(monkeypatch, ori
 
 def test_hosted_mode_accepts_explicit_https_origins(monkeypatch):
     monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
     monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
     monkeypatch.setenv("CORS_ORIGINS", "https://app.example.com, https://admin.example.com")
     assert get_settings().cors_origins == ["https://app.example.com", "https://admin.example.com"]
