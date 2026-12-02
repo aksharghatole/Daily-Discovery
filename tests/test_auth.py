@@ -170,3 +170,21 @@ def test_hosted_mode_rejects_a_signed_token_with_a_malformed_subject(monkeypatch
     response = client.get("/api/settings", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid token payload"
+
+def test_hosted_mode_requires_auth_for_user_owned_read_and_write_routes(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
+
+    user_owned_routes = [
+        ("GET", "/api/settings"),
+        ("GET", "/api/discoveries/today"),
+        ("POST", "/api/discoveries/1/favorite"),
+        ("GET", "/api/favorites"),
+        ("GET", "/api/history"),
+        ("GET", "/api/quiz/today"),
+        ("GET", "/api/statistics"),
+        ("GET", "/api/recommendations"),
+    ]
+    for method, path in user_owned_routes:
+        response = client.request(method, path)
+        assert response.status_code == 401, f"{method} {path}: {response.status_code} {response.text}"
