@@ -70,6 +70,29 @@ def test_duplicate_email_and_weak_password_are_rejected():
     assert weak.status_code == 422
 
 
+def test_refresh_rejects_a_signed_token_with_a_malformed_subject(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
+    secret = "hosted-test-secret-that-is-long-enough-123"
+    monkeypatch.setenv("JWT_SECRET_KEY", secret)
+    now = datetime.now(timezone.utc)
+    token = jwt.encode(
+        {
+            "sub": "not-a-user-id",
+            "exp": now + timedelta(minutes=5),
+            "iat": now,
+            "type": "refresh",
+        },
+        secret,
+        algorithm="HS256",
+    )
+
+    response = client.post("/api/auth/refresh", json={"refresh_token": token})
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid token payload"
+
+
 def test_change_password_and_logout():
     email = "charlie.auth@example.com"
     password = "StrongPass1"
