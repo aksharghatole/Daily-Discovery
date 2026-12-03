@@ -141,6 +141,7 @@ def test_authenticated_users_do_not_share_favorites_or_history():
 
 def test_hosted_mode_requires_authentication_for_local_compatibility_routes(monkeypatch):
     monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
     monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
     response = client.get("/api/settings")
     assert response.status_code == 401
@@ -154,6 +155,7 @@ def test_local_mode_preserves_anonymous_compatibility(monkeypatch):
 
 def test_hosted_mode_rejects_a_signed_token_with_a_malformed_subject(monkeypatch):
     monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
     secret = "hosted-test-secret-that-is-long-enough-123"
     monkeypatch.setenv("JWT_SECRET_KEY", secret)
     now = datetime.now(timezone.utc)
@@ -173,6 +175,7 @@ def test_hosted_mode_rejects_a_signed_token_with_a_malformed_subject(monkeypatch
 
 def test_hosted_mode_requires_auth_for_user_owned_read_and_write_routes(monkeypatch):
     monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
     monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
 
     user_owned_routes = [
