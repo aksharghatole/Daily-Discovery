@@ -47,6 +47,9 @@ def get_settings() -> Settings:
     if app_mode not in {"local", "hosted"}:
         raise ValueError("APP_ENV must be either 'local' or 'hosted'.")
     jwt_secret_key = os.getenv("JWT_SECRET_KEY", "dev-secret-key-change-me-in-production")
+    jwt_algorithm = os.getenv("JWT_ALGORITHM", "HS256").strip().upper()
+    if jwt_algorithm not in {"HS256", "HS384", "HS512"}:
+        raise ValueError("JWT_ALGORITHM must be one of HS256, HS384, or HS512.")
     if app_mode == "hosted" and (
         jwt_secret_key == "dev-secret-key-change-me-in-production"
         or len(jwt_secret_key) < 32
@@ -86,7 +89,7 @@ def get_settings() -> Settings:
         backend_port=int(os.getenv("BACKEND_PORT", "8000")),
         cors_origins=cors_origins,
         jwt_secret_key=jwt_secret_key,
-        jwt_algorithm=os.getenv("JWT_ALGORITHM", "HS256"),
+        jwt_algorithm=jwt_algorithm,
         access_token_expire_minutes=int(
             os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60")
         ),
