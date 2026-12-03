@@ -89,7 +89,11 @@ def register_user(
 def login_user(payload: LoginRequest, db: Session = Depends(get_db)) -> AuthResponse:
     repository = Repository(db)
     user = repository.get_user_by_email(payload.email.strip().lower())
-    if user is None or not repository.verify_password(user, payload.password):
+    if (
+        user is None
+        or not repository.verify_password(user, payload.password)
+        or not user.is_active
+    ):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
 
     user.last_login_at = __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
