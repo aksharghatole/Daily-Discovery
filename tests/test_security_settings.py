@@ -50,3 +50,21 @@ def test_hosted_mode_accepts_explicit_https_origins(monkeypatch):
     monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
     monkeypatch.setenv("CORS_ORIGINS", "https://app.example.com, https://admin.example.com")
     assert get_settings().cors_origins == ["https://app.example.com", "https://admin.example.com"]
+
+@pytest.mark.parametrize("algorithm", ["none", "RS256", "HS256;HS512", ""])
+def test_rejects_unapproved_jwt_algorithm(monkeypatch, algorithm):
+    monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
+    monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
+    monkeypatch.setenv("JWT_ALGORITHM", algorithm)
+    with pytest.raises(ValueError, match="JWT_ALGORITHM"):
+        get_settings()
+
+
+def test_accepts_supported_hmac_jwt_algorithms(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
+    monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
+    for algorithm in ("HS256", "HS384", "HS512"):
+        monkeypatch.setenv("JWT_ALGORITHM", algorithm.lower())
+        assert get_settings().jwt_algorithm == algorithm
