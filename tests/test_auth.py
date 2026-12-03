@@ -14,6 +14,7 @@ os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB_PATH}"
 
 import database.db as database_module
 import backend.app.main as app_module
+from database.models import User
 
 importlib.reload(database_module)
 importlib.reload(app_module)
@@ -214,3 +215,29 @@ def test_hosted_mode_requires_auth_for_user_owned_read_and_write_routes(monkeypa
     for method, path in user_owned_routes:
         response = client.request(method, path)
         assert response.status_code == 401, f"{method} {path}: {response.status_code} {response.text}"
+
+def test_refresh_rejects_an_inactive_account():
+    email = "inactive.refresh@example.com"
+    register = _register(email)
+    assert register.status_code == 201
+
+    login = client.post(
+        "/api/auth/login",
+        json={"email": email, "password": "StrongPass1"},
+    )
+    refresh_token = login.json()["refresh_token"]
+
+    db = database_module.SessionLocal()
+    try:
+        user = db.query(User).filter(User.email == email).one()
+        user.is_active = False
+        db.commit()
+    finally:
+        db.close()
+
+    response = client.post(
+        "/api/auth/refresh",
+        json={"refresh_token": refresh_token},
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"] == "User is not active"
