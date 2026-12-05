@@ -177,6 +177,45 @@ def test_local_mode_preserves_anonymous_compatibility(monkeypatch):
     assert response.status_code == 200
 
 
+def test_hosted_settings_reject_anonymous_read_and_write_without_touching_local_profiles(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
+    monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
+
+    db = database_module.SessionLocal()
+    try:
+        before = [
+            (user.id, user.email, user.timezone, user.daily_notification_enabled)
+            for user in db.query(User).order_by(User.id).all()
+        ]
+    finally:
+        db.close()
+
+    get_response = client.get("/api/settings")
+    put_response = client.put(
+        "/api/settings",
+        json={
+            "theme": "dark",
+            "enabled_categories": ["Word"],
+            "timezone": "UTC",
+            "daily_notification_enabled": True,
+        },
+    )
+
+    assert get_response.status_code == 401
+    assert put_response.status_code == 401
+
+    db = database_module.SessionLocal()
+    try:
+        after = [
+            (user.id, user.email, user.timezone, user.daily_notification_enabled)
+            for user in db.query(User).order_by(User.id).all()
+        ]
+    finally:
+        db.close()
+    assert after == before
+
+
 def test_hosted_mode_rejects_a_signed_token_with_a_malformed_subject(monkeypatch):
     monkeypatch.setenv("APP_ENV", "hosted")
     monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
