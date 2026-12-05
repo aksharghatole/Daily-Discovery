@@ -14,7 +14,7 @@ os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB_PATH}"
 
 import database.db as database_module
 import backend.app.main as app_module
-from database.models import User
+from database.models import User, UserSession
 
 importlib.reload(database_module)
 importlib.reload(app_module)
@@ -241,3 +241,40 @@ def test_refresh_rejects_an_inactive_account():
     )
     assert response.status_code == 401
     assert response.json()["detail"] == "User is not active"
+
+
+
+def test_login_rejects_an_inactive_account_without_creating_a_session():
+    email = "inactive.login@example.com"
+    register = _register(email)
+    assert register.status_code == 201
+
+    db = database_module.SessionLocal()
+    try:
+        user = db.query(User).filter(User.email == email).one()
+        user.is_active = False
+        db.commit()
+        sessions_before = (
+            db.query(UserSession).filter(UserSession.user_id == user.id).count()
+        )
+    finally:
+        db.close()
+
+    response = client.post(
+        "/api/auth/login",
+        json={"email": email, "password": "StrongPass1"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid email or password"
+
+    db = database_module.SessionLocal()
+    try:
+        user = db.query(User).filter(User.email == email).one()
+        sessions_after = (
+            db.query(UserSession).filter(UserSession.user_id == user.id).count()
+        )
+        assert sessions_after == sessions_before
+        assert user.last_login_at is None
+    finally:
+        db.close()
