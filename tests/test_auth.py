@@ -241,18 +241,37 @@ def test_hosted_mode_requires_auth_for_user_owned_read_and_write_routes(monkeypa
     monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
     monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
 
-    user_owned_routes = [
-        ("GET", "/api/settings"),
-        ("GET", "/api/discoveries/today"),
-        ("POST", "/api/discoveries/1/favorite"),
-        ("GET", "/api/favorites"),
-        ("GET", "/api/history"),
-        ("GET", "/api/quiz/today"),
-        ("GET", "/api/statistics"),
-        ("GET", "/api/recommendations"),
+    user_owned_requests = [
+        ("GET", "/api/settings", {}),
+        (
+            "PUT",
+            "/api/settings",
+            {
+                "json": {
+                    "theme": "dark",
+                    "enabled_categories": ["Word"],
+                    "timezone": "UTC",
+                    "daily_notification_enabled": True,
+                }
+            },
+        ),
+        ("GET", "/api/discoveries/today", {}),
+        ("POST", "/api/discoveries/1/favorite", {}),
+        ("DELETE", "/api/discoveries/1/favorite", {}),
+        ("GET", "/api/favorites", {}),
+        ("GET", "/api/history", {}),
+        ("GET", "/api/quiz/today", {}),
+        (
+            "POST",
+            "/api/quiz/submit",
+            {"json": {"quiz_date": "2026-09-09", "answers": {}}},
+        ),
+        ("GET", "/api/statistics", {}),
+        ("GET", "/api/recommendations", {}),
+        ("GET", "/api/search?q=discovery", {}),
     ]
-    for method, path in user_owned_routes:
-        response = client.request(method, path)
+    for method, path, kwargs in user_owned_requests:
+        response = client.request(method, path, **kwargs)
         assert response.status_code == 401, f"{method} {path}: {response.status_code} {response.text}"
 
 def test_refresh_rejects_an_inactive_account():
