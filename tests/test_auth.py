@@ -15,6 +15,7 @@ os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB_PATH}"
 import database.db as database_module
 import backend.app.main as app_module
 from database.models import User, UserSession
+from services.daily_generation_service import application_date
 
 importlib.reload(database_module)
 importlib.reload(app_module)
@@ -336,3 +337,41 @@ def test_login_rejects_an_inactive_account_without_creating_a_session():
         assert user.last_login_at is None
     finally:
         db.close()
+
+def test_authenticated_users_do_not_share_quiz_attempts_or_progress():
+    alice_email = "alice.quiz-isolation@example.com"
+    bob_email = "bob.quiz-isolation@example.com"
+    alice = _register(alice_email, "StrongPass1", "Alice")
+    bob = _register(bob_email, "StrongPass1", "Bob")
+    assert alice.status_code == 201
+    assert bob.status_code == 201
+
+    alice_login = client.post(
+        "/api/auth/login",
+        json={"email": alice_email, "password": "StrongPass1"},
+    )
+    bob_login = client.post(
+        "/api/auth/login",
+        json={"email": bob_email, "password": "StrongPass1"},
+    )
+    assert alice_login.status_code == 200
+    assert bob_login.status_code == 200
+    alice_headers = {"Authorization": f"Bearer {alice_login.json()['access_token']}"}
+    bob_headers = {"Authorization": f"Bearer {bob_login.json()['access_token']}"}
+
+    submission = client.post(
+        "/api/quiz/submit",
+        headers=alice_headers,
+        json={"quiz_date": application_date().isoformat(), "answers": {}},
+    )
+    assert submission.status_code == 200, submission.text
+
+    alice_stats = client.get("/api/statistics", headers=alice_headers)
+    bob_stats = client.get("/api/statistics", headers=bob_headers)
+    assert alice_stats.status_code == 200
+    assert bob_stats.status_code == 200
+    assert alice_stats.json()["quiz_attempts"] == 1
+    assert alice_stats.json()["xp"] == 25
+    assert bob_stats.json()["quiz_attempts"] == 0
+    assert bob_stats.json()["xp"] == 0
+
