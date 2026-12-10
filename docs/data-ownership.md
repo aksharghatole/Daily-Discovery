@@ -23,5 +23,7 @@ These records are always associated with a `users.id` value:
 
 API queries for user-owned records use the authenticated user ID. The
 unauthenticated compatibility path resolves to `local@daily-discovery.local`
-so the existing Streamlit application continues to work while accounts are
-introduced.
+only in local mode, so the existing Streamlit application continues to work
+while accounts are introduced. In hosted mode, user-owned API routes require a
+valid bearer access token; requests without one are rejected instead of being
+assigned to the local compatibility user.
