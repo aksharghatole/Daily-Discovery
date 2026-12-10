@@ -76,6 +76,13 @@ def get_settings() -> Settings:
             ):
                 raise ValueError("Hosted CORS_ORIGINS must contain exact HTTPS origins without paths or wildcards.")
 
+    access_token_expire_minutes = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
+    refresh_token_expire_days = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "30"))
+    if access_token_expire_minutes <= 0:
+        raise ValueError("ACCESS_TOKEN_EXPIRE_MINUTES must be greater than zero.")
+    if refresh_token_expire_days <= 0:
+        raise ValueError("REFRESH_TOKEN_EXPIRE_DAYS must be greater than zero.")
+
     default_database_url = "sqlite:///:memory:" if "PYTEST_CURRENT_TEST" in os.environ else "sqlite:///./data/daily_discovery.db"
     return Settings(
         app_mode=app_mode,
@@ -90,10 +97,6 @@ def get_settings() -> Settings:
         cors_origins=cors_origins,
         jwt_secret_key=jwt_secret_key,
         jwt_algorithm=jwt_algorithm,
-        access_token_expire_minutes=int(
-            os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60")
-        ),
-        refresh_token_expire_days=int(
-            os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "30")
-        ),
+        access_token_expire_minutes=access_token_expire_minutes,
+        refresh_token_expire_days=refresh_token_expire_days,
     )
