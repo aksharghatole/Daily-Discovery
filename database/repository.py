@@ -240,14 +240,16 @@ class Repository:
                 UserDiscovery.favorite.is_(True),
             )
         if search:
-            pattern = f"%{search}%"
+            # Treat user input literally rather than as SQL LIKE wildcards.
+            escaped = search.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+            pattern = f"%{escaped}%"
             statement = statement.where(
                 or_(
-                    Discovery.title.ilike(pattern),
-                    Discovery.content.ilike(pattern),
-                    Discovery.description.ilike(pattern),
-                    Category.name.ilike(pattern),
-                    Source.name.ilike(pattern),
+                    Discovery.title.ilike(pattern, escape="!"),
+                    Discovery.content.ilike(pattern, escape="!"),
+                    Discovery.description.ilike(pattern, escape="!"),
+                    Category.name.ilike(pattern, escape="!"),
+                    Source.name.ilike(pattern, escape="!"),
                 )
             )
         return list(self.session.scalars(statement.order_by(Discovery.date.desc())).all())
