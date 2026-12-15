@@ -42,8 +42,10 @@ def get_today_discoveries(
 ) -> list[DiscoveryResponse]:
     today = application_date()
     user = resolve_user(db, user)
-    candidates = load_local_catalog()
     categories = PreferencesService().categories_for_date(user, today)
+    if not categories:
+        return []
+    candidates = load_local_catalog()
     candidates = [candidate for candidate in candidates if candidate.category in categories]
     try:
         result = DailyGenerationService(db, candidates=candidates).generate_daily_discovery(
