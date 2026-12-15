@@ -95,6 +95,8 @@ def get_discovery_or_date(
             discovery_id = int(discovery_key)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail="Use a valid ISO date or discovery ID.") from exc
+        if not 1 <= discovery_id <= 2**63 - 1:
+            raise HTTPException(status_code=404, detail="Discovery not found")
         from database.models import Discovery
 
         discovery = db.get(Discovery, discovery_id)
