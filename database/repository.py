@@ -2,7 +2,7 @@
 
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from argon2 import PasswordHasher
@@ -253,6 +253,18 @@ class Repository:
                 )
             )
         return list(self.session.scalars(statement.order_by(Discovery.date.desc(), Discovery.id.desc())).all())
+
+    def page_discoveries(self, *, discovery_date=None, category_name=None, limit=20, offset=0):
+        statement = select(Discovery)
+        if discovery_date is not None:
+            statement = statement.where(Discovery.date == discovery_date)
+        if category_name is not None:
+            statement = statement.join(Discovery.category).where(Category.name == category_name)
+        total = self.session.scalar(select(func.count()).select_from(statement.subquery()))
+        page = statement.options(
+            joinedload(Discovery.category), joinedload(Discovery.source)
+        ).order_by(Discovery.date.desc(), Discovery.id.desc()).offset(offset).limit(limit)
+        return list(self.session.scalars(page).all()), total
 
     def used_normalized_titles(self) -> set[str]:
         """Return normalized titles already persisted for duplicate detection."""

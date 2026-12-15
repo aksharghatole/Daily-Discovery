@@ -129,11 +129,12 @@ def list_discoveries(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.") from exc
 
-    items = Repository(db).list_discoveries(discovery_date=parsed_date, category_name=category)
-    paged = items[offset : offset + limit]
+    paged, total = Repository(db).page_discoveries(
+        discovery_date=parsed_date, category_name=category, limit=limit, offset=offset
+    )
     return DiscoveryListResponse(
         items=[_to_response(item) for item in paged],
-        total=len(items),
+        total=total,
         limit=limit,
         offset=offset,
     )
