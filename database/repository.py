@@ -252,7 +252,7 @@ class Repository:
                     Source.name.ilike(pattern, escape="!"),
                 )
             )
-        return list(self.session.scalars(statement.order_by(Discovery.date.desc())).all())
+        return list(self.session.scalars(statement.order_by(Discovery.date.desc(), Discovery.id.desc())).all())
 
     def used_normalized_titles(self) -> set[str]:
         """Return normalized titles already persisted for duplicate detection."""
