@@ -69,6 +69,22 @@ def decode_token(token: str) -> dict[str, Any]:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token") from exc
 
 
+def parse_user_subject(subject: Any) -> int:
+    # Database identifiers are positive signed integers, encoded as canonical strings.
+    if (
+        not isinstance(subject, str)
+        or not 1 <= len(subject) <= 19
+        or not subject.isascii()
+        or not subject.isdecimal()
+        or subject.startswith("0")
+    ):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
+    value = int(subject)
+    if value > 2**63 - 1:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
+    return value
+
+
 def get_current_user_optional(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
@@ -83,12 +99,7 @@ def get_current_user_optional(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token type")
 
     user_id = payload.get("sub")
-    try:
-        parsed_user_id = int(user_id)
-    except (TypeError, ValueError) as exc:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload") from exc
-    if parsed_user_id <= 0:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
+    parsed_user_id = parse_user_subject(user_id)
 
     user = db.get(User, parsed_user_id)
     if user is None or not user.is_active:
