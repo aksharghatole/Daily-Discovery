@@ -92,7 +92,9 @@ class DailyGenerationService:
     ) -> GenerationResult:
         """Generate or recover one idempotent daily collection."""
 
-        category_names = sorted(set(categories or (candidate.category for candidate in self.candidates)))
+        category_names = sorted(set(
+            categories if categories is not None else (candidate.category for candidate in self.candidates)
+        ))
         if not category_names:
             raise GenerationError("No discovery categories are available")
 
