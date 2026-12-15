@@ -43,13 +43,14 @@ def get_today_discoveries(
     today = application_date()
     user = resolve_user(db, user)
     candidates = load_local_catalog()
-    candidates = PreferencesService().filter_candidates(user, today, candidates)
+    categories = PreferencesService().categories_for_date(user, today)
+    candidates = [candidate for candidate in candidates if candidate.category in categories]
     try:
         result = DailyGenerationService(db, candidates=candidates).generate_daily_discovery(
             today,
-            categories=PreferencesService().categories_for_date(user, today),
+            categories=categories,
         )
-        discoveries = result.discoveries
+        discoveries = [item for item in result.discoveries if item.category.name in categories]
     except GenerationError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     return [_to_response(item) for item in discoveries]
