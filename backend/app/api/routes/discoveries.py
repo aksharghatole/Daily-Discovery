@@ -119,7 +119,7 @@ def list_discoveries(
     date_: str | None = Query(default=None, alias="date"),
     category: str | None = None,
     limit: int = Query(default=20, ge=1, le=50),
-    offset: int = Query(default=0, ge=0),
+    offset: int = Query(default=0, ge=0, le=2**63 - 1),
     db: Session = Depends(get_db),
 ) -> DiscoveryListResponse:
     parsed_date = None
