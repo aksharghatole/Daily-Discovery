@@ -91,6 +91,8 @@ def get_current_user_optional(
 def resolve_user(db: Session, user: User | None) -> User:
     if user is not None:
         return user
+    if _settings().app_mode == "hosted":
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
     from database.repository import Repository
 
     return Repository(db).get_or_create_local_user()
