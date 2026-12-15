@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError
 from sqlalchemy import select
@@ -14,7 +14,15 @@ from backend.app.dependencies.database import get_db
 from config.settings import get_settings
 from database.models import User
 
-bearer_scheme = HTTPBearer(auto_error=False)
+class StrictOptionalBearer(HTTPBearer):
+    async def __call__(self, request: Request) -> HTTPAuthorizationCredentials | None:
+        credentials = await super().__call__(request)
+        if credentials is None and "authorization" in request.headers:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid authorization header")
+        return credentials
+
+
+bearer_scheme = StrictOptionalBearer(auto_error=False)
 
 
 def _settings() -> Any:
