@@ -49,6 +49,11 @@ Query parameters:
 - GET /api/quiz/today
 - POST /api/quiz/submit
 
+The quiz question response leaves `correct_answer` and `explanation` null before
+submission. Submit answer letters using the question IDs as JSON object keys.
+The submission response includes the score, correctness in question order, and
+per-question `feedback` with the correct answer and explanation.
+
 ### Statistics
 
 - GET /api/statistics

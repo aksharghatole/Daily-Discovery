@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.api.dependencies.auth import get_current_user_optional, resolve_user
 from backend.app.dependencies.database import get_db
-from backend.app.schemas.quiz import QuizQuestionResponse, QuizSubmissionRequest, QuizSubmissionResponse
+from backend.app.schemas.quiz import QuizAnswerFeedback, QuizQuestionResponse, QuizSubmissionRequest, QuizSubmissionResponse
 from database.repository import Repository
 from services.daily_generation_service import DailyGenerationService, GenerationError, application_date
 from services.discovery_service import load_local_catalog
@@ -47,8 +47,6 @@ def get_today_quiz(
             id=question.id,
             question=question.question,
             options=list(question.options),
-            correct_answer=question.correct_answer,
-            explanation=question.explanation,
             discovery_id=question.discovery_id,
         )
         for question in questions
@@ -84,7 +82,7 @@ def submit_quiz(
         raise HTTPException(status_code=404, detail="No quiz exists for the requested date.")
 
     normalized = {
-        str(question.id): payload.answers.get(str(question.id), "").upper()
+        question.id: payload.answers.get(str(question.id), "").strip().upper()
         for question in questions
     }
     score, results = QuizService.score_answers(questions, normalized)
@@ -99,4 +97,13 @@ def submit_quiz(
         total_questions=len(questions),
         correct_answers=results,
         submitted=True,
+        feedback=[
+            QuizAnswerFeedback(
+                question_id=question.id,
+                correct_answer=question.correct_answer,
+                explanation=question.explanation,
+                correct=correct,
+            )
+            for question, correct in zip(questions, results)
+        ],
     )
