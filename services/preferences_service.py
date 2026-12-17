@@ -39,9 +39,9 @@ class PreferencesService:
     """Keep preference validation and theme selection outside Streamlit."""
 
     def snapshot(self, user: User) -> PreferenceSnapshot:
-        enabled = tuple(
-            DEFAULT_CATEGORIES if user.enabled_categories is None else user.enabled_categories
-        )
+        # New profiles and older schema migrations store [] for unset preferences.
+        # Settings require at least one category, so [] cannot mean opt-out.
+        enabled = tuple(user.enabled_categories or DEFAULT_CATEGORIES)
         theme = user.daily_theme or "Completely Random"
         return PreferenceSnapshot(theme=theme, enabled_categories=enabled)
 
