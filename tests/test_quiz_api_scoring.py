@@ -40,7 +40,7 @@ def test_quiz_scores_integer_ids_and_returns_explanations():
         patch(f"{MODULE}.Repository") as repository,
         patch(f"{MODULE}.ProgressService") as progress,
     ):
-        repository.return_value.list_quiz_attempts.return_value = []
+        repository.return_value.quiz_attempt_for_date.return_value = None
         result = submit_quiz(payload, db=db, user=user)
         assert result.score == 1
         assert result.total_questions == 2
@@ -50,4 +50,25 @@ def test_quiz_scores_integer_ids_and_returns_explanations():
         assert result.feedback[1].explanation == "Second explanation"
         assert result.feedback[1].correct is False
         progress.return_value.record_quiz.assert_called_once_with(user, 1, 2)
+        repository.return_value.quiz_attempt_for_date.assert_called_once()
         db.commit.assert_called_once()
+
+
+def test_repeat_quiz_submission_does_not_record_progress_again():
+    db = Mock()
+    user = Mock()
+    payload = QuizSubmissionRequest(quiz_date="2026-01-01", answers={"101": "A"})
+    with (
+        patch(f"{MODULE}.resolve_user", return_value=user),
+        patch(f"{MODULE}.load_local_catalog", return_value=[]),
+        patch(f"{MODULE}.DailyGenerationService"),
+        patch.object(QuizService, "get_or_generate", return_value=questions()),
+        patch(f"{MODULE}.Repository") as repository,
+        patch(f"{MODULE}.ProgressService") as progress,
+    ):
+        repository.return_value.quiz_attempt_for_date.return_value = Mock()
+        result = submit_quiz(payload, db=db, user=user)
+        assert result.score == 1
+        repository.return_value.create_quiz_attempt.assert_not_called()
+        repository.return_value.list_quiz_attempts.assert_not_called()
+        progress.return_value.record_quiz.assert_not_called()

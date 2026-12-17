@@ -422,6 +422,15 @@ class Repository:
         self.session.flush()
         return attempt
 
+    def quiz_attempt_for_date(self, user: User, attempt_date: date) -> QuizAttempt | None:
+        """Read one user's quiz attempt for one date without loading their history."""
+        return self.session.scalar(
+            select(QuizAttempt)
+            .where(QuizAttempt.user_id == user.id, QuizAttempt.date == attempt_date)
+            .order_by(QuizAttempt.id)
+            .limit(1)
+        )
+
     def list_quiz_attempts(self, user: User) -> list[QuizAttempt]:
         statement = (
             select(QuizAttempt)

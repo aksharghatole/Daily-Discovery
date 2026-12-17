@@ -88,8 +88,7 @@ def submit_quiz(
         for question in questions
     }
     score, results = QuizService.score_answers(questions, normalized)
-    existing = Repository(db).list_quiz_attempts(user)
-    if not any(attempt.date == quiz_date for attempt in existing):
+    if Repository(db).quiz_attempt_for_date(user, quiz_date) is None:
         Repository(db).create_quiz_attempt(user, quiz_date, score, len(questions))
         ProgressService(db).record_quiz(user, score, len(questions))
     db.commit()
