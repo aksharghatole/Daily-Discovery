@@ -36,11 +36,19 @@ class QuizService:
             return []
         questions: list[QuizQuestion] = []
         for index, discovery in enumerate(selected):
-            distractors = [
-                item.content for offset, item in enumerate(selected) if offset != index
-            ][:3]
-            while len(distractors) < 3:
-                distractors.append("This information is not included in today's collection.")
+            distractors = list(dict.fromkeys(
+                item.content for item in selected if item.content != discovery.content
+            ))[:3]
+            for fallback in (
+                "The collection provides no information about this topic.",
+                "The topic is described only through an unanswered question.",
+                "The collection contains only a list of unrelated references.",
+                "None of the statements in the collection describes this topic.",
+            ):
+                if len(distractors) == 3:
+                    break
+                if fallback != discovery.content and fallback not in distractors:
+                    distractors.append(fallback)
             options = tuple([discovery.content] + distractors[:3])
             rotation = index % 4
             rotated = options[rotation:] + options[:rotation]
