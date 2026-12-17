@@ -19,8 +19,16 @@ class QuizSubmissionRequest(BaseModel):
     answers: dict[str, str] = Field(default_factory=dict)
 
 
+class QuizAnswerFeedback(BaseModel):
+    question_id: int
+    correct_answer: str
+    explanation: str
+    correct: bool
+
+
 class QuizSubmissionResponse(BaseModel):
     score: int
     total_questions: int
     correct_answers: list[bool]
     submitted: bool = True
+    feedback: list[QuizAnswerFeedback] = Field(default_factory=list)
