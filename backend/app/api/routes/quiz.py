@@ -66,6 +66,8 @@ def submit_quiz(
 ) -> QuizSubmissionResponse:
     try:
         quiz_date = date.fromisoformat(payload.quiz_date)
+        if quiz_date.isoformat() != payload.quiz_date:
+            raise ValueError("Noncanonical date")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.") from exc
 
