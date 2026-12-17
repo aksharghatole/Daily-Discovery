@@ -49,6 +49,14 @@ class QuizService:
                     break
                 if fallback != discovery.content and fallback not in distractors:
                     distractors.append(fallback)
+            # A discovery may itself equal one of the fixed fallback statements.
+            # Always reserve four distinct answers, even for adversarial catalog content.
+            counter = 1
+            while len(distractors) < 3:
+                fallback = f"No relevant detail is provided (choice {counter})."
+                if fallback != discovery.content and fallback not in distractors:
+                    distractors.append(fallback)
+                counter += 1
             options = tuple([discovery.content] + distractors[:3])
             rotation = index % 4
             rotated = options[rotation:] + options[:rotation]
