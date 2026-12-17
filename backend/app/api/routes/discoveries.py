@@ -1,3 +1,4 @@
+import logging
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -12,6 +13,7 @@ from services.discovery_service import load_local_catalog
 from services.preferences_service import PreferencesService
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 def _to_response(discovery) -> DiscoveryResponse:
@@ -54,7 +56,8 @@ def get_today_discoveries(
         )
         discoveries = [item for item in result.discoveries if item.category.name in categories]
     except GenerationError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        logger.exception("Daily discovery generation failed")
+        raise HTTPException(status_code=500, detail="Daily discovery generation failed.") from exc
     return [_to_response(item) for item in discoveries]
 
 
@@ -78,7 +81,7 @@ def get_generation_status(
         "started_at": run.started_at,
         "completed_at": run.completed_at,
         "error_count": run.error_count,
-        "last_error": run.last_error,
+        "last_error": "Generation failed." if run.last_error else None,
     }
 
 
