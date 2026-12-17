@@ -1,3 +1,4 @@
+import logging
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -7,13 +8,14 @@ from backend.app.api.dependencies.auth import get_current_user_optional, resolve
 from backend.app.dependencies.database import get_db
 from backend.app.schemas.quiz import QuizQuestionResponse, QuizSubmissionRequest, QuizSubmissionResponse
 from database.repository import Repository
-from services.daily_generation_service import DailyGenerationService, application_date
+from services.daily_generation_service import DailyGenerationService, GenerationError, application_date
 from services.discovery_service import load_local_catalog
 from services.preferences_service import PreferencesService
 from services.progress_service import ProgressService
 from services.quiz_service import QuizService
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 @router.get(
@@ -28,11 +30,17 @@ def get_today_quiz(
 ) -> list[QuizQuestionResponse]:
     today = application_date()
     user = resolve_user(db, user)
-    candidates = PreferencesService().filter_candidates(user, today, load_local_catalog())
-    discoveries = DailyGenerationService(db, candidates=candidates).generate_daily_discovery(
-        today,
-        categories=PreferencesService().categories_for_date(user, today),
-    ).discoveries
+    categories = PreferencesService().categories_for_date(user, today)
+    if not categories:
+        return []
+    candidates = [candidate for candidate in load_local_catalog() if candidate.category in categories]
+    try:
+        discoveries = DailyGenerationService(db, candidates=candidates).generate_daily_discovery(
+            today, categories=categories,
+        ).discoveries
+    except GenerationError as exc:
+        logger.exception("Daily quiz generation failed")
+        raise HTTPException(status_code=500, detail="Daily quiz generation failed.") from exc
     questions = QuizService(db).get_or_generate(today, discoveries)
     return [
         QuizQuestionResponse(
@@ -64,7 +72,13 @@ def submit_quiz(
         raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.") from exc
 
     user = resolve_user(db, user)
-    discoveries = DailyGenerationService(db, candidates=load_local_catalog()).generate_daily_discovery(quiz_date).discoveries
+    try:
+        discoveries = DailyGenerationService(
+            db, candidates=load_local_catalog()
+        ).generate_daily_discovery(quiz_date).discoveries
+    except GenerationError as exc:
+        logger.exception("Daily quiz generation failed")
+        raise HTTPException(status_code=500, detail="Daily quiz generation failed.") from exc
     questions = QuizService(db).get_or_generate(quiz_date, discoveries)
     if not questions:
         raise HTTPException(status_code=404, detail="No quiz exists for the requested date.")
