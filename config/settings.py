@@ -63,11 +63,17 @@ def get_settings() -> Settings:
         if not cors_origins:
             raise ValueError("Hosted mode requires at least one HTTPS CORS origin.")
         for origin in cors_origins:
-            parsed = urlsplit(origin)
+            try:
+                parsed = urlsplit(origin)
+                port = parsed.port
+            except ValueError as exc:
+                raise ValueError("Hosted CORS_ORIGINS must contain valid HTTPS origins.") from exc
             if (
                 origin == "*"
                 or parsed.scheme != "https"
                 or not parsed.hostname
+                or "*" in parsed.hostname
+                or port == 0
                 or parsed.path not in {"", "/"}
                 or parsed.query
                 or parsed.fragment
