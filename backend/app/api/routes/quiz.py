@@ -72,6 +72,8 @@ def submit_quiz(
         raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.") from exc
 
     user = resolve_user(db, user)
+    if quiz_date > application_date():
+        raise HTTPException(status_code=400, detail="Cannot submit a quiz for a future date.")
     try:
         discoveries = DailyGenerationService(
             db, candidates=load_local_catalog()
