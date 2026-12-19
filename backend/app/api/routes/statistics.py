@@ -3,9 +3,11 @@ from sqlalchemy.orm import Session
 
 from backend.app.api.dependencies.auth import get_current_user_optional, resolve_user
 from backend.app.dependencies.database import get_db
-from backend.app.schemas.statistics import StatisticsResponse
+from backend.app.schemas.statistics import StatisticsResponse, WeeklyRecapResponse
 from database.repository import Repository
+from services.daily_generation_service import application_date
 from services.progress_service import ProgressService
+from services.weekly_recap import weekly_recap
 from services.statistics_service import StatisticsService
 
 router = APIRouter()
@@ -42,3 +44,11 @@ def get_statistics(
         category_breakdown=stats.category_counts,
         monthly_activity=stats.monthly_activity,
     )
+
+
+@router.get("/statistics/weekly", response_model=WeeklyRecapResponse)
+def get_weekly_recap(
+    db: Session = Depends(get_db),
+    user=Depends(get_current_user_optional),
+) -> WeeklyRecapResponse:
+    return WeeklyRecapResponse(**weekly_recap(db, resolve_user(db, user), application_date()))
