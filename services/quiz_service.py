@@ -9,6 +9,14 @@ from database.models import Discovery, Quiz
 from database.repository import Repository
 
 
+MAX_OPTION_LENGTH = 500
+
+
+def quiz_option(content: str) -> str:
+    """Keep generated options within the database's character limit."""
+    return content if len(content) <= MAX_OPTION_LENGTH else content[:MAX_OPTION_LENGTH - 1] + "…"
+
+
 @dataclass(frozen=True)
 class QuizQuestion:
     id: int
@@ -36,8 +44,10 @@ class QuizService:
             return []
         questions: list[QuizQuestion] = []
         for index, discovery in enumerate(selected):
+            correct = quiz_option(discovery.content)
             distractors = list(dict.fromkeys(
-                item.content for item in selected if item.content != discovery.content
+                option for item in selected
+                if (option := quiz_option(item.content)) != correct
             ))[:3]
             for fallback in (
                 "The collection provides no information about this topic.",
@@ -47,20 +57,20 @@ class QuizService:
             ):
                 if len(distractors) == 3:
                     break
-                if fallback != discovery.content and fallback not in distractors:
+                if fallback != correct and fallback not in distractors:
                     distractors.append(fallback)
             # A discovery may itself equal one of the fixed fallback statements.
             # Always reserve four distinct answers, even for adversarial catalog content.
             counter = 1
             while len(distractors) < 3:
                 fallback = f"No relevant detail is provided (choice {counter})."
-                if fallback != discovery.content and fallback not in distractors:
+                if fallback != correct and fallback not in distractors:
                     distractors.append(fallback)
                 counter += 1
-            options = tuple([discovery.content] + distractors[:3])
+            options = tuple([correct] + distractors[:3])
             rotation = index % 4
             rotated = options[rotation:] + options[:rotation]
-            correct_answer = "ABCD"[rotated.index(discovery.content)]
+            correct_answer = "ABCD"[rotated.index(correct)]
             quiz = self.repository.create_quiz(
                 quiz_date,
                 discovery,
