@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
+from datetime import date
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class StatisticsResponse(BaseModel):
@@ -16,3 +18,22 @@ class StatisticsResponse(BaseModel):
     average_quiz_score: float = 0.0
     category_breakdown: dict[str, int] = {}
     monthly_activity: dict[str, int] = {}
+
+
+class RecapDiscovery(BaseModel):
+    discovery_id: int
+    title: str
+    source_url: str | None
+
+
+class WeeklyRecapResponse(BaseModel):
+    week_start: date
+    through: date
+    discoveries_viewed: int
+    active_days: int
+    favorite_topics: dict[str, int] = Field(default_factory=dict)
+    quiz_attempts: int
+    questions_answered: int
+    correct_answers: int
+    reviews_due: int
+    recent_discoveries: list[RecapDiscovery] = Field(default_factory=list)
