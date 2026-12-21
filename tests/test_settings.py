@@ -30,8 +30,14 @@ def test_hosted_cors_rejects_wildcards_and_invalid_ports(monkeypatch):
 
     monkeypatch.setenv("APP_ENV", "hosted")
     monkeypatch.setenv("JWT_SECRET_KEY", "synthetic-test-key-not-for-production-123456")
-    for origin in ("https://*.example.test", "https://example.test:bad",
-                   "https://example.test:65536", "https://example.test:0"):
+    for origin in (
+        "https://*.example.test",
+        "https://example.test:bad",
+        "https://example.test:65536",
+        "https://example.test:0",
+        "https://example.test:",
+        "https://[::1]:",
+    ):
         monkeypatch.setenv("CORS_ORIGINS", origin)
         with pytest.raises(ValueError, match="CORS_ORIGINS"):
             get_settings()
