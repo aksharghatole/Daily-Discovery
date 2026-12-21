@@ -496,3 +496,38 @@ def test_hosted_personal_route_rejects_wrong_type_and_expired_tokens(
         "/api/settings", headers={"Authorization": f"Bearer {token}"}
     )
     assert response.status_code == 401
+
+
+def test_public_discovery_reads_do_not_create_or_mutate_anonymous_user_state(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
+    monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
+
+    def user_state_snapshot():
+        db = database_module.SessionLocal()
+        try:
+            users = [
+                (user.id, user.email, user.timezone, user.daily_notification_enabled)
+                for user in db.query(User).order_by(User.id).all()
+            ]
+            sessions = [
+                (session.id, session.user_id, session.revoked_at)
+                for session in db.query(UserSession).order_by(UserSession.id).all()
+            ]
+            return users, sessions
+        finally:
+            db.close()
+
+    before = user_state_snapshot()
+
+    listing = client.get("/api/discoveries?limit=1")
+    status = client.get("/api/generation/status")
+    assert listing.status_code == 200, listing.text
+    assert status.status_code == 200, status.text
+
+    items = listing.json()["items"]
+    if items:
+        detail = client.get(f"/api/discoveries/{items[0]['id']}")
+        assert detail.status_code == 200, detail.text
+
+    assert user_state_snapshot() == before
