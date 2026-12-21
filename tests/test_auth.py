@@ -423,3 +423,76 @@ def test_refresh_rejects_noncanonical_user_subjects(monkeypatch, subject):
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid token payload"
+
+
+def test_authenticated_users_do_not_share_settings(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
+    monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
+
+    alice_email = "alice.settings-isolation@example.com"
+    bob_email = "bob.settings-isolation@example.com"
+    assert _register(alice_email).status_code == 201
+    assert _register(bob_email).status_code == 201
+
+    alice_login = client.post("/api/auth/login", json={"email": alice_email, "password": "StrongPass1"})
+    bob_login = client.post("/api/auth/login", json={"email": bob_email, "password": "StrongPass1"})
+    assert alice_login.status_code == 200
+    assert bob_login.status_code == 200
+    alice_headers = {"Authorization": f"Bearer {alice_login.json()['access_token']}"}
+    bob_headers = {"Authorization": f"Bearer {bob_login.json()['access_token']}"}
+
+    update = client.put(
+        "/api/settings",
+        headers=alice_headers,
+        json={
+            "theme": "Culture",
+            "enabled_categories": ["Word"],
+            "timezone": "Europe/London",
+            "daily_notification_enabled": True,
+        },
+    )
+    assert update.status_code == 200, update.text
+
+    alice_settings = client.get("/api/settings", headers=alice_headers)
+    bob_settings = client.get("/api/settings", headers=bob_headers)
+    assert alice_settings.status_code == 200
+    assert alice_settings.json()["theme"] == "Culture"
+    assert alice_settings.json()["timezone"] == "Europe/London"
+    assert alice_settings.json()["daily_notification_enabled"] is True
+    assert bob_settings.status_code == 200
+    assert bob_settings.json()["theme"] == "Completely Random"
+    assert bob_settings.json()["timezone"] == "UTC"
+    assert bob_settings.json()["daily_notification_enabled"] is False
+
+
+@pytest.mark.parametrize(
+    ("token_type", "expires_delta"),
+    [
+        ("refresh", timedelta(minutes=5)),
+        ("access", timedelta(minutes=-5)),
+    ],
+)
+def test_hosted_personal_route_rejects_wrong_type_and_expired_tokens(
+    monkeypatch, token_type, expires_delta
+):
+    monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
+    secret = "hosted-test-secret-that-is-long-enough-123"
+    monkeypatch.setenv("JWT_SECRET_KEY", secret)
+    now = datetime.now(timezone.utc)
+    token = jwt.encode(
+        {
+            "sub": "1",
+            "exp": now + expires_delta,
+            "iat": now - timedelta(minutes=10),
+            "type": token_type,
+        },
+        secret,
+        algorithm="HS256",
+    )
+
+    response = client.get(
+        "/api/settings", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert response.status_code == 401
