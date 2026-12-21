@@ -269,6 +269,7 @@ def test_hosted_mode_requires_auth_for_user_owned_read_and_write_routes(monkeypa
             {"json": {"quiz_date": "2026-09-09", "answers": {}}},
         ),
         ("GET", "/api/statistics", {}),
+        ("GET", "/api/statistics/weekly", {}),
         ("GET", "/api/recommendations", {}),
         ("GET", "/api/search?q=discovery", {}),
     ]
