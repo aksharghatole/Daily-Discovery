@@ -15,7 +15,7 @@ os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB_PATH}"
 
 import database.db as database_module
 import backend.app.main as app_module
-from database.models import User, UserSession
+from database.models import (\n    LearningHistory, QuizAttempt, SpacedReview, User, UserDiscovery, UserProgress, UserSession,\n)
 from services.daily_generation_service import application_date
 
 importlib.reload(database_module)
@@ -274,12 +274,26 @@ def test_hosted_mode_requires_auth_for_user_owned_read_and_write_routes(monkeypa
         ("GET", "/api/search?q=discovery", {}),
     ]
     def user_snapshot():
+        # Include every user-owned record, not only the user row: an anonymous
+        # request must not mutate an existing local profile's learning state.
+        models = (
+            User,
+            UserSession,
+            UserDiscovery,
+            LearningHistory,
+            QuizAttempt,
+            UserProgress,
+            SpacedReview,
+        )
         db = database_module.SessionLocal()
         try:
-            return [
-                (user.id, user.email, user.timezone, user.daily_notification_enabled)
-                for user in db.query(User).order_by(User.id).all()
-            ]
+            return {
+                model.__tablename__: [
+                    tuple(getattr(row, column.name) for column in model.__table__.columns)
+                    for row in db.query(model).order_by(model.id).all()
+                ]
+                for model in models
+            }
         finally:
             db.close()
 
