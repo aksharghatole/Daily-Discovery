@@ -8,6 +8,7 @@ from backend.app.api.dependencies.auth import (
     create_refresh_token,
     decode_token,
     get_current_active_user,
+    parse_user_subject,
 )
 from backend.app.dependencies.database import get_db
 from backend.app.schemas.auth import (
@@ -121,18 +122,7 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)) -> Tok
     if token_payload.get("type") != "refresh":
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token type")
 
-    try:
-        user_id = int(token_payload["sub"])
-    except (TypeError, ValueError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token payload",
-        ) from exc
-    if user_id <= 0:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token payload",
-        )
+    user_id = parse_user_subject(token_payload["sub"])
     user = repository.get_user_by_id(user_id)
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unknown user")

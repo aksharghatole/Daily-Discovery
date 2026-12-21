@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import jwt
 import importlib
 import os
+import pytest
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -375,3 +376,27 @@ def test_authenticated_users_do_not_share_quiz_attempts_or_progress():
     assert bob_stats.json()["quiz_attempts"] == 0
     assert bob_stats.json()["xp"] == 0
 
+
+
+@pytest.mark.parametrize("subject", ["01", "+1", "0", "١", "9223372036854775808"])
+def test_refresh_rejects_noncanonical_user_subjects(monkeypatch, subject):
+    monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
+    secret = "hosted-test-secret-that-is-long-enough-123"
+    monkeypatch.setenv("JWT_SECRET_KEY", secret)
+    now = datetime.now(timezone.utc)
+    token = jwt.encode(
+        {
+            "sub": subject,
+            "exp": now + timedelta(minutes=5),
+            "iat": now,
+            "type": "refresh",
+        },
+        secret,
+        algorithm="HS256",
+    )
+
+    response = client.post("/api/auth/refresh", json={"refresh_token": token})
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid token payload"
