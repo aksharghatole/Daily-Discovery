@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from backend.app.api.dependencies.auth import get_current_user_optional
+from backend.app.api.dependencies.auth import get_current_user_optional, resolve_user
 from backend.app.dependencies.database import get_db
 from backend.app.schemas.discovery import DiscoveryListResponse, DiscoveryResponse, FavoritePayload
 from database.models import Discovery, User
@@ -29,13 +29,13 @@ def _to_response(discovery) -> DiscoveryResponse:
 def _resolve_favorite_user(db: Session, user: User | None = None) -> User:
     if user is not None:
         return user
-    return Repository(db).get_or_create_local_user()
+    return resolve_user(db, user)
 
 
 @router.post(
     "/discoveries/{discovery_id}/favorite",
     summary="Toggle favorite state for a discovery",
-    description="Set a discovery as favorite for the current auth user, or the legacy local user when no token is provided.",
+    description="Set a discovery as favorite for the current authenticated user, or the local compatibility user in local mode.",
     response_model=FavoritePayload,
 )
 def set_favorite(
@@ -56,7 +56,7 @@ def set_favorite(
 @router.delete(
     "/discoveries/{discovery_id}/favorite",
     summary="Remove a favorite",
-    description="Remove the current auth user's or local legacy user's favorite flag for the discovery.",
+    description="Remove the current authenticated user's or local compatibility user's favorite flag for the discovery.",
     response_model=FavoritePayload,
 )
 def unset_favorite(
@@ -77,7 +77,7 @@ def unset_favorite(
 @router.get(
     "/favorites",
     summary="See favorite discoveries",
-    description="Return the current auth user's favorite discoveries, or the local legacy user when no token is provided.",
+    description="Return the current authenticated user's favorite discoveries, or the local compatibility user in local mode.",
     response_model=DiscoveryListResponse,
 )
 def list_favorites(
