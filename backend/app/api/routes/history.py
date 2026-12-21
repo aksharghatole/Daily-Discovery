@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from backend.app.api.dependencies.auth import get_current_user_optional
+from backend.app.api.dependencies.auth import get_current_user_optional, resolve_user
 from backend.app.dependencies.database import get_db
 from backend.app.schemas.discovery import DiscoveryListResponse
 from database.models import User
@@ -14,7 +14,7 @@ def _resolve_history_user(
 ) -> User:
     if user is not None:
         return user
-    return Repository(db).get_or_create_local_user()
+    return resolve_user(db, user)
 
 
 router = APIRouter()
@@ -23,7 +23,7 @@ router = APIRouter()
 @router.get(
     "/history",
     summary="Get learning history",
-    description="Return the current authenticated user’s history, or the local legacy user when no token is provided.",
+    description="Return the current authenticated user’s history, or the local compatibility user in local mode.",
     response_model=DiscoveryListResponse,
 )
 def get_history(
