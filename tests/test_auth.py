@@ -273,9 +273,31 @@ def test_hosted_mode_requires_auth_for_user_owned_read_and_write_routes(monkeypa
         ("GET", "/api/recommendations", {}),
         ("GET", "/api/search?q=discovery", {}),
     ]
+    def user_snapshot():
+        db = database_module.SessionLocal()
+        try:
+            return [
+                (user.id, user.email, user.timezone, user.daily_notification_enabled)
+                for user in db.query(User).order_by(User.id).all()
+            ]
+        finally:
+            db.close()
+
+    before = user_snapshot()
     for method, path, kwargs in user_owned_requests:
         response = client.request(method, path, **kwargs)
         assert response.status_code == 401, f"{method} {path}: {response.status_code} {response.text}"
+
+    # Invalid credentials must fail closed too; they must never select the
+    # local compatibility profile or create user-owned state.
+    for headers in (
+        {"Authorization": "Basic not-a-bearer"},
+        {"Authorization": "Bearer invalid-token"},
+    ):
+        response = client.get("/api/settings", headers=headers)
+        assert response.status_code == 401, response.text
+
+    assert user_snapshot() == before
 
 def test_refresh_rejects_an_inactive_account():
     email = "inactive.refresh@example.com"
