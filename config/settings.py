@@ -74,6 +74,7 @@ def get_settings() -> Settings:
                 or not parsed.hostname
                 or "*" in parsed.hostname
                 or port == 0
+                or parsed.netloc.endswith(":")
                 or parsed.path not in {"", "/"}
                 or parsed.query
                 or parsed.fragment
