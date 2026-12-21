@@ -26,6 +26,15 @@ Never commit `.env` or production secrets.
 - `GET /api/auth/me` returns the authenticated account.
 - `POST /api/auth/change-password` changes the password and revokes sessions.
 
-Send access tokens as `Authorization: Bearer <token>`. User-owned API routes
-use that account when a token is supplied. Anonymous requests remain supported
-for the legacy local Streamlit workflow and use the compatibility local user.
+Set `APP_ENV=local` for local development. In this mode, the legacy Streamlit
+workflow and local API may use the compatibility local user when no bearer
+token is supplied. Bind local development servers to loopback.
+
+Set `APP_ENV=hosted` for a hosted API. Hosted startup requires a non-default
+`JWT_SECRET_KEY` of at least 32 characters and one or more exact HTTPS
+`CORS_ORIGINS`. All user-owned API routes require a valid bearer access token;
+missing or invalid credentials are rejected and never fall back to the local
+compatibility user. Shared discovery catalog reads and health checks may remain
+public because they do not resolve or mutate personal user state. Configure
+TLS termination, a production ASGI server, rate limits, and secure secret
+management at the hosting layer.
