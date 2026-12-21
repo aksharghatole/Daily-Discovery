@@ -15,7 +15,15 @@ os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB_PATH}"
 
 import database.db as database_module
 import backend.app.main as app_module
-from database.models import (\n    LearningHistory, QuizAttempt, SpacedReview, User, UserDiscovery, UserProgress, UserSession,\n)
+from database.models import (
+    LearningHistory,
+    QuizAttempt,
+    SpacedReview,
+    User,
+    UserDiscovery,
+    UserProgress,
+    UserSession,
+)
 from services.daily_generation_service import application_date
 
 importlib.reload(database_module)
