@@ -526,17 +526,26 @@ def test_public_discovery_reads_do_not_create_or_mutate_anonymous_user_state(mon
     monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
 
     def user_state_snapshot():
+        # Public catalog endpoints must not create a local profile or alter
+        # any existing user's learning state as a side effect.
+        models = (
+            User,
+            UserSession,
+            UserDiscovery,
+            LearningHistory,
+            QuizAttempt,
+            UserProgress,
+            SpacedReview,
+        )
         db = database_module.SessionLocal()
         try:
-            users = [
-                (user.id, user.email, user.timezone, user.daily_notification_enabled)
-                for user in db.query(User).order_by(User.id).all()
-            ]
-            sessions = [
-                (session.id, session.user_id, session.revoked_at)
-                for session in db.query(UserSession).order_by(UserSession.id).all()
-            ]
-            return users, sessions
+            return {
+                model.__tablename__: [
+                    tuple(getattr(row, column.name) for column in model.__table__.columns)
+                    for row in db.query(model).order_by(model.id).all()
+                ]
+                for model in models
+            }
         finally:
             db.close()
 
@@ -551,6 +560,8 @@ def test_public_discovery_reads_do_not_create_or_mutate_anonymous_user_state(mon
     if items:
         detail = client.get(f"/api/discoveries/{items[0]['id']}")
         assert detail.status_code == 200, detail.text
+        by_date = client.get(f"/api/discoveries/{items[0]['date']}")
+        assert by_date.status_code == 200, by_date.text
 
     assert user_state_snapshot() == before
 
