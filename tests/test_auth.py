@@ -553,3 +553,54 @@ def test_public_discovery_reads_do_not_create_or_mutate_anonymous_user_state(mon
         assert detail.status_code == 200, detail.text
 
     assert user_state_snapshot() == before
+
+
+def test_hosted_recommendations_and_weekly_recap_are_profile_scoped(monkeypatch):
+    from services.daily_generation_service import application_date
+    from database.repository import Repository
+
+    monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
+    monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
+
+    alice_email = "alice.personalization-isolation@example.com"
+    bob_email = "bob.personalization-isolation@example.com"
+    assert _register(alice_email).status_code == 201
+    assert _register(bob_email).status_code == 201
+    alice_login = client.post("/api/auth/login", json={"email": alice_email, "password": "StrongPass1"})
+    bob_login = client.post("/api/auth/login", json={"email": bob_email, "password": "StrongPass1"})
+    assert alice_login.status_code == bob_login.status_code == 200
+    alice_headers = {"Authorization": f"Bearer {alice_login.json()['access_token']}"}
+    bob_headers = {"Authorization": f"Bearer {bob_login.json()['access_token']}"}
+
+    db = database_module.SessionLocal()
+    try:
+        repo = Repository(db)
+        alice = repo.get_user_by_email(alice_email)
+        bob = repo.get_user_by_email(bob_email)
+        science = repo.get_or_create_category("Science")
+        history = repo.get_or_create_category("History")
+        today = application_date()
+        alice_favorite = repo.create_discovery(today, science, "Alice science favorite", "Science")
+        bob_favorite = repo.create_discovery(today, history, "Bob history favorite", "History")
+        repo.create_discovery(today, science, "Unseen science", "Science")
+        repo.create_discovery(today, history, "Unseen history", "History")
+        repo.set_favorite(alice, alice_favorite, True)
+        repo.set_favorite(bob, bob_favorite, True)
+        db.commit()
+    finally:
+        db.close()
+
+    alice_recommendations = client.get("/api/recommendations", headers=alice_headers)
+    bob_recommendations = client.get("/api/recommendations", headers=bob_headers)
+    assert alice_recommendations.status_code == bob_recommendations.status_code == 200
+    assert alice_recommendations.json()[0]["reason"] == "Because you enjoy Science"
+    assert bob_recommendations.json()[0]["reason"] == "Because you enjoy History"
+
+    alice_recap = client.get("/api/statistics/weekly", headers=alice_headers)
+    bob_recap = client.get("/api/statistics/weekly", headers=bob_headers)
+    assert alice_recap.status_code == bob_recap.status_code == 200
+    assert alice_recap.json()["discoveries_viewed"] == 1
+    assert alice_recap.json()["favorite_topics"] == {"Science": 1}
+    assert bob_recap.json()["discoveries_viewed"] == 1
+    assert bob_recap.json()["favorite_topics"] == {"History": 1}

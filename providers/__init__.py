@@ -1,1 +1,0 @@
-"""External content provider integrations."""

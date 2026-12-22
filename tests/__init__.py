@@ -1,1 +1,0 @@
-"""Automated tests for Daily Discovery."""
