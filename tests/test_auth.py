@@ -321,6 +321,29 @@ def test_hosted_mode_requires_auth_for_user_owned_read_and_write_routes(monkeypa
 
     assert user_snapshot() == before
 
+
+def test_hosted_mode_requires_auth_for_account_management_routes(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
+    monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
+
+    requests = [
+        ("GET", "/api/auth/me", {}),
+        (
+            "POST",
+            "/api/auth/change-password",
+            {"json": {"current_password": "StrongPass1", "new_password": "EvenStronger2"}},
+        ),
+        (
+            "POST",
+            "/api/auth/logout",
+            {"json": {"refresh_token": "invalid-refresh-token"}},
+        ),
+    ]
+    for method, path, kwargs in requests:
+        response = client.request(method, path, **kwargs)
+        assert response.status_code == 401, f"{method} {path}: {response.status_code} {response.text}"
+
 def test_refresh_rejects_an_inactive_account():
     email = "inactive.refresh@example.com"
     register = _register(email)
