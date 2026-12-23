@@ -4,28 +4,55 @@
 
 When running locally with Uvicorn:
 
-- http://localhost:8000
+- http://127.0.0.1:8000
 
 ## OpenAPI
 
 FastAPI exposes the interactive API docs here:
 
-- Swagger UI: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
+- Swagger UI: http://127.0.0.1:8000/docs
+- ReDoc: http://127.0.0.1:8000/redoc
+
+## Authentication and data ownership
+
+The API has two explicit modes:
+
+- `APP_ENV=local` (default): legacy Streamlit and local API workflows may use the local compatibility profile when no bearer token is supplied. Bind the development server to loopback.
+- `APP_ENV=hosted`: every user-owned route requires a valid bearer **access** token. Missing, malformed, expired, inactive-user, and refresh-token credentials are rejected; hosted requests never fall back to the local profile.
+
+Hosted startup requires a non-default `JWT_SECRET_KEY` containing at least 32 non-whitespace characters and exact HTTPS origins in `CORS_ORIGINS`. Configure a durable `DATABASE_URL` for deployment. Terminate TLS at the hosting layer, use a production ASGI server, configure rate limits and backups, and keep secrets out of source control and logs.
+
+Obtain an access token using `POST /api/auth/register` or `POST /api/auth/login`, then send it on protected requests:
+
+```http
+Authorization: Bearer <access_token>
+```
+
+Shared catalog reads (`GET /api/discoveries`, `GET /api/discoveries/{date-or-id}`, and `GET /api/generation/status`) and `GET /api/health` do not resolve or mutate personal user state and may be public. `GET /api/discoveries/today`, search, and all favorites, history, quiz, statistics, recommendations, and settings routes are user-scoped.
 
 ## Endpoints
 
 ### Health
 
 - GET /api/health
-- Response: {"status": "ok"}
+- Response: `{"status": "ok"}`
+
+### Authentication
+
+- POST /api/auth/register — create an account and return access/refresh tokens.
+- POST /api/auth/login — authenticate and create a refresh-token session.
+- POST /api/auth/refresh — rotate an active refresh token.
+- POST /api/auth/logout — revoke the supplied refresh token.
+- GET /api/auth/me — return the authenticated account.
+- POST /api/auth/change-password — change password and revoke sessions.
 
 ### Discoveries
 
-- GET /api/discoveries/today
-- GET /api/discoveries/{date}
-- GET /api/discoveries
-- GET /api/discoveries/{id}
+- GET /api/discoveries/today — personalized discovery set (user-scoped).
+- GET /api/discoveries/{date} — shared catalog records for a date (public).
+- GET /api/discoveries — shared catalog listing (public).
+- GET /api/discoveries/{id} — shared catalog record (public).
+- GET /api/generation/status — shared generation status (public).
 
 Query parameters:
 
@@ -57,6 +84,7 @@ per-question `feedback` with the correct answer and explanation.
 ### Statistics
 
 - GET /api/statistics
+- GET /api/statistics/weekly
 
 ### Recommendations
 
@@ -66,19 +94,23 @@ per-question `feedback` with the correct answer and explanation.
 
 - GET /api/search?q=
 
+Search is personalized and requires authentication in hosted mode.
+
 ### Settings
 
 - GET /api/settings
 - PUT /api/settings
 
-## Temporary assumptions
-
-This Phase 1 backend uses the existing single local user behavior from the Streamlit application. It does not yet implement authentication or multi-user accounts.
+All routes in Favorites, History, Quiz, Statistics, Recommendations, Search,
+and Settings are user-owned and require a bearer access token in hosted mode.
 
 ## Error behavior
 
 - 400: bad request or invalid date
+- 401: missing or invalid authentication, or inactive account
+- 403: authenticated account lacks required permissions
 - 404: resource not found
+- 409: conflicting account resource
 - 422: validation error
 - 500: unexpected server error
 
@@ -86,8 +118,10 @@ Internal stack traces are not exposed to clients.
 
 ## Local development
 
+Run the API on loopback:
+
 ```bash
-uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 Streamlit remains available via:
