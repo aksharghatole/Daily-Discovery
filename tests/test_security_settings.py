@@ -15,12 +15,23 @@ def test_hosted_mode_rejects_missing_or_default_jwt_secret(monkeypatch):
         get_settings()
 
 
-def test_hosted_mode_accepts_a_long_custom_jwt_secret(monkeypatch):
+@pytest.mark.parametrize("secret", ["", " " * 64, "\t" * 40, " short "])
+def test_hosted_mode_rejects_blank_or_whitespace_padded_short_jwt_secret(monkeypatch, secret):
     monkeypatch.setenv("APP_ENV", "hosted")
     monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
-    monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
+    monkeypatch.setenv("JWT_SECRET_KEY", secret)
+    with pytest.raises(ValueError, match="Hosted mode requires"):
+        get_settings()
+
+
+def test_hosted_mode_trims_secret_and_accepts_a_long_custom_jwt_secret(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
+    secret = "hosted-test-secret-that-is-long-enough-123"
+    monkeypatch.setenv("JWT_SECRET_KEY", f"  {secret}  ")
     settings = get_settings()
     assert settings.app_mode == "hosted"
+    assert settings.jwt_secret_key == secret
 
 
 def test_local_mode_uses_loopback_backend_binding(monkeypatch):
@@ -50,6 +61,7 @@ def test_hosted_mode_accepts_explicit_https_origins(monkeypatch):
     monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
     monkeypatch.setenv("CORS_ORIGINS", "https://app.example.com, https://admin.example.com")
     assert get_settings().cors_origins == ["https://app.example.com", "https://admin.example.com"]
+
 
 @pytest.mark.parametrize("algorithm", ["none", "RS256", "HS256;HS512", ""])
 def test_rejects_unapproved_jwt_algorithm(monkeypatch, algorithm):
