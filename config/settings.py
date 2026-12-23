@@ -47,14 +47,17 @@ def get_settings() -> Settings:
     if app_mode not in {"local", "hosted"}:
         raise ValueError("APP_ENV must be either 'local' or 'hosted'.")
     jwt_secret_key = os.getenv("JWT_SECRET_KEY", "dev-secret-key-change-me-in-production")
+    if app_mode == "hosted":
+        jwt_secret_key = jwt_secret_key.strip()
     jwt_algorithm = os.getenv("JWT_ALGORITHM", "HS256").strip().upper()
     if jwt_algorithm not in {"HS256", "HS384", "HS512"}:
         raise ValueError("JWT_ALGORITHM must be one of HS256, HS384, or HS512.")
     if app_mode == "hosted" and (
-        jwt_secret_key == "dev-secret-key-change-me-in-production"
+        not jwt_secret_key
+        or jwt_secret_key == "dev-secret-key-change-me-in-production"
         or len(jwt_secret_key) < 32
     ):
-        raise ValueError("Hosted mode requires a non-default JWT_SECRET_KEY of at least 32 characters.")
+        raise ValueError("Hosted mode requires a non-default JWT_SECRET_KEY of at least 32 non-whitespace characters.")
 
     cors_origins = _as_list(
         os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
