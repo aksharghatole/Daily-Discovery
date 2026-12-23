@@ -42,7 +42,12 @@ def upgrade() -> None:
 
     with op.batch_alter_table("users") as batch:
         batch.alter_column("email", existing_type=sa.String(255), nullable=False)
-        batch.alter_column("updated_at", existing_type=sa.DateTime(timezone=True), nullable=False)
+        batch.alter_column(
+            "updated_at",
+            existing_type=sa.DateTime(timezone=True),
+            nullable=False,
+            server_default=sa.text("CURRENT_TIMESTAMP"),
+        )
 
     op.create_index("ix_users_email", "users", ["email"], unique=True)
     op.create_table(
