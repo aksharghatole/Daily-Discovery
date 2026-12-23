@@ -615,3 +615,36 @@ def test_hosted_recommendations_and_weekly_recap_are_profile_scoped(monkeypatch)
     assert alice_recap.json()["favorite_topics"] == {"Science": 1}
     assert bob_recap.json()["discoveries_viewed"] == 1
     assert bob_recap.json()["favorite_topics"] == {"History": 1}
+
+def test_logout_cannot_revoke_another_users_refresh_session():
+    alice_email = "alice.logout-isolation@example.com"
+    bob_email = "bob.logout-isolation@example.com"
+    assert _register(alice_email).status_code == 201
+    assert _register(bob_email).status_code == 201
+
+    alice_login = client.post(
+        "/api/auth/login",
+        json={"email": alice_email, "password": "StrongPass1"},
+    )
+    bob_login = client.post(
+        "/api/auth/login",
+        json={"email": bob_email, "password": "StrongPass1"},
+    )
+    assert alice_login.status_code == bob_login.status_code == 200
+
+    alice_access = alice_login.json()["access_token"]
+    bob_refresh = bob_login.json()["refresh_token"]
+    logout = client.post(
+        "/api/auth/logout",
+        headers={"Authorization": f"Bearer {alice_access}"},
+        json={"refresh_token": bob_refresh},
+    )
+    assert logout.status_code == 200
+
+    # A refresh token supplied by another account must not be revoked by
+    # the authenticated caller's logout request.
+    bob_refresh_response = client.post(
+        "/api/auth/refresh",
+        json={"refresh_token": bob_refresh},
+    )
+    assert bob_refresh_response.status_code == 200, bob_refresh_response.text
