@@ -279,7 +279,6 @@ def test_hosted_mode_requires_auth_for_user_owned_read_and_write_routes(monkeypa
         ("GET", "/api/statistics", {}),
         ("GET", "/api/statistics/weekly", {}),
         ("GET", "/api/recommendations", {}),
-        ("GET", "/api/search?q=discovery", {}),
     ]
     def user_snapshot():
         # Include every user-owned record, not only the user row: an anonymous
@@ -576,8 +575,10 @@ def test_public_discovery_reads_do_not_create_or_mutate_anonymous_user_state(mon
 
     listing = client.get("/api/discoveries?limit=1")
     status = client.get("/api/generation/status")
+    search = client.get("/api/search?q=discovery")
     assert listing.status_code == 200, listing.text
     assert status.status_code == 200, status.text
+    assert search.status_code == 200, search.text
 
     items = listing.json()["items"]
     if items:
