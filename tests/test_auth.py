@@ -734,11 +734,15 @@ def test_refresh_rejects_a_database_expired_session_even_when_jwt_is_valid():
     db = database_module.SessionLocal()
     try:
         user = db.query(User).filter(User.email == email).one()
+        # Earlier runs may leave other sessions for this persistent test user.
+        # Login just created the newest row; expire only the token under test.
         session = (
             db.query(UserSession)
             .filter(UserSession.user_id == user.id)
-            .one()
+            .order_by(UserSession.id.desc())
+            .first()
         )
+        assert session is not None
         session.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
         db.commit()
         session_count = db.query(UserSession).filter(UserSession.user_id == user.id).count()
