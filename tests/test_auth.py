@@ -15,6 +15,7 @@ os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB_PATH}"
 
 import database.db as database_module
 import backend.app.main as app_module
+from database.repository import Repository
 from database.models import (
     LearningHistory,
     QuizAttempt,
@@ -734,13 +735,19 @@ def test_refresh_rejects_a_database_expired_session_even_when_jwt_is_valid():
     db = database_module.SessionLocal()
     try:
         user = db.query(User).filter(User.email == email).one()
-        # Earlier runs may leave other sessions for this persistent test user.
-        # Login just created the newest row; expire only the token under test.
-        session = (
-            db.query(UserSession)
-            .filter(UserSession.user_id == user.id)
-            .order_by(UserSession.id.desc())
-            .first()
+        # Select the row by the refresh token itself, not insertion order:
+        # persistent test databases can contain multiple sessions for this user.
+        repository = Repository(db)
+        sessions = db.query(UserSession).filter(UserSession.user_id == user.id).all()
+        session = next(
+            (
+                candidate
+                for candidate in sessions
+                if repository.password_hasher.verify(
+                    candidate.refresh_token_hash, refresh_token
+                )
+            ),
+            None,
         )
         assert session is not None
         session.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
