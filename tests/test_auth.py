@@ -14,6 +14,7 @@ if TEST_DB_PATH.exists():
 os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB_PATH}"
 
 import database.db as database_module
+import backend.app.dependencies.database as database_dependency_module
 import backend.app.main as app_module
 from database.repository import Repository
 from database.models import (
@@ -732,7 +733,9 @@ def test_refresh_rejects_a_database_expired_session_even_when_jwt_is_valid():
     assert login.status_code == 200, login.text
     refresh_token = login.json()["refresh_token"]
 
-    db = database_module.SessionLocal()
+    # Use the same session factory as the API dependency so the test mutates
+    # the exact database observed by the refresh endpoint.
+    db = database_dependency_module.create_session_local()()
     try:
         user = db.query(User).filter(User.email == email).one()
         # Select the row by the refresh token itself, not insertion order:
@@ -763,7 +766,7 @@ def test_refresh_rejects_a_database_expired_session_even_when_jwt_is_valid():
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Refresh token is not active"
-    db = database_module.SessionLocal()
+    db = database_dependency_module.create_session_local()()
     try:
         user = db.query(User).filter(User.email == email).one()
         assert db.query(UserSession).filter(UserSession.user_id == user.id).count() == session_count
