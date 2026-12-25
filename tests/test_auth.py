@@ -717,3 +717,44 @@ def test_hosted_shared_discovery_reads_remain_public_without_personal_side_effec
         assert detail.json()["id"] == items[0]["id"]
 
     assert snapshot() == before
+
+
+
+def test_refresh_rejects_a_database_expired_session_even_when_jwt_is_valid():
+    email = "expired.session@example.com"
+    assert _register(email).status_code == 201
+
+    login = client.post(
+        "/api/auth/login",
+        json={"email": email, "password": "StrongPass1"},
+    )
+    assert login.status_code == 200, login.text
+    refresh_token = login.json()["refresh_token"]
+
+    db = database_module.SessionLocal()
+    try:
+        user = db.query(User).filter(User.email == email).one()
+        session = (
+            db.query(UserSession)
+            .filter(UserSession.user_id == user.id)
+            .one()
+        )
+        session.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+        db.commit()
+        session_count = db.query(UserSession).filter(UserSession.user_id == user.id).count()
+    finally:
+        db.close()
+
+    response = client.post(
+        "/api/auth/refresh",
+        json={"refresh_token": refresh_token},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Refresh token is not active"
+    db = database_module.SessionLocal()
+    try:
+        user = db.query(User).filter(User.email == email).one()
+        assert db.query(UserSession).filter(UserSession.user_id == user.id).count() == session_count
+    finally:
+        db.close()
