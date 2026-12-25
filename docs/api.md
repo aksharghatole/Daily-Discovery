@@ -28,7 +28,7 @@ Obtain an access token using `POST /api/auth/register` or `POST /api/auth/login`
 Authorization: Bearer <access_token>
 ```
 
-Shared catalog reads (`GET /api/discoveries`, `GET /api/discoveries/{date-or-id}`, and `GET /api/generation/status`) and `GET /api/health` do not resolve or mutate personal user state and may be public. `GET /api/discoveries/today`, search, and all favorites, history, quiz, statistics, recommendations, and settings routes are user-scoped.
+Shared catalog reads (`GET /api/discoveries`, `GET /api/discoveries/{date-or-id}`, `GET /api/generation/status`, and `GET /api/search`) and `GET /api/health` do not resolve or mutate personal user state and may be public. `GET /api/discoveries/today` and all favorites, history, quiz, statistics, recommendations, and settings routes are user-scoped.
 
 ## Endpoints
 
@@ -94,15 +94,16 @@ per-question `feedback` with the correct answer and explanation.
 
 - GET /api/search?q=
 
-Search is personalized and requires authentication in hosted mode.
+Search is a public, global catalog search. It does not apply account preferences or record learning activity; use recommendations for personalized discovery.
 
 ### Settings
 
 - GET /api/settings
 - PUT /api/settings
 
-All routes in Favorites, History, Quiz, Statistics, Recommendations, Search,
-and Settings are user-owned and require a bearer access token in hosted mode.
+All routes in Favorites, History, Quiz, Statistics, Recommendations, and
+Settings are user-owned and require a bearer access token in hosted mode.
+Search is a shared catalog read and remains public in hosted mode.
 
 ## Error behavior
 
