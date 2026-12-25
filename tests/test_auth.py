@@ -125,12 +125,47 @@ def test_change_password_and_logout():
     )
     assert changed.status_code == 200, changed.text
 
+    # Password changes revoke every refresh session, not only the current
+    # device. A previously issued refresh token must not rotate afterward.
+    rejected_refresh = client.post(
+        "/api/auth/refresh",
+        json={"refresh_token": refresh},
+    )
+    assert rejected_refresh.status_code == 401
+
     logout = client.post(
         "/api/auth/logout",
         headers={"Authorization": f"Bearer {token}"},
         json={"refresh_token": refresh},
     )
     assert logout.status_code == 200
+
+
+def test_logout_revokes_the_callers_refresh_token():
+    email = "logout.own-session@example.com"
+    registration = _register(email)
+    assert registration.status_code == 201
+    login = client.post(
+        "/api/auth/login",
+        json={"email": email, "password": "StrongPass1"},
+    )
+    assert login.status_code == 200, login.text
+    access_token = login.json()["access_token"]
+    refresh_token = login.json()["refresh_token"]
+
+    logout = client.post(
+        "/api/auth/logout",
+        headers={"Authorization": f"Bearer {access_token}"},
+        json={"refresh_token": refresh_token},
+    )
+    assert logout.status_code == 200, logout.text
+
+    rejected_refresh = client.post(
+        "/api/auth/refresh",
+        json={"refresh_token": refresh_token},
+    )
+    assert rejected_refresh.status_code == 401
+    assert rejected_refresh.json()["detail"] == "Refresh token is not active"
 
 
 def test_authenticated_users_do_not_share_favorites_or_history():
