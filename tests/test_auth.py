@@ -724,7 +724,8 @@ def test_hosted_shared_discovery_reads_remain_public_without_personal_side_effec
 
 def test_refresh_rejects_a_database_expired_session_even_when_jwt_is_valid():
     email = "expired.session@example.com"
-    assert _register(email).status_code == 201
+    registration = _register(email)
+    assert registration.status_code == 201
 
     login = client.post(
         "/api/auth/login",
@@ -732,6 +733,7 @@ def test_refresh_rejects_a_database_expired_session_even_when_jwt_is_valid():
     )
     assert login.status_code == 200, login.text
     refresh_token = login.json()["refresh_token"]
+    assert registration.json()["refresh_token"] != refresh_token
 
     # Use the same session factory as the API dependency so the test mutates
     # the exact database observed by the refresh endpoint.
