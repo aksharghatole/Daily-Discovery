@@ -672,3 +672,48 @@ def test_logout_cannot_revoke_another_users_refresh_session():
         json={"refresh_token": bob_refresh},
     )
     assert bob_refresh_response.status_code == 200, bob_refresh_response.text
+
+
+
+def test_hosted_shared_discovery_reads_remain_public_without_personal_side_effects(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.test")
+    monkeypatch.setenv("JWT_SECRET_KEY", "hosted-test-secret-that-is-long-enough-123")
+
+    user_owned_models = (
+        User,
+        UserSession,
+        UserDiscovery,
+        LearningHistory,
+        QuizAttempt,
+        UserProgress,
+        SpacedReview,
+    )
+
+    def snapshot():
+        db = database_module.SessionLocal()
+        try:
+            return {
+                model.__tablename__: [
+                    tuple(getattr(row, column.name) for column in model.__table__.columns)
+                    for row in db.query(model).order_by(model.id).all()
+                ]
+                for model in user_owned_models
+            }
+        finally:
+            db.close()
+
+    before = snapshot()
+
+    listing = client.get("/api/discoveries?limit=1")
+    status_response = client.get("/api/generation/status")
+    assert listing.status_code == 200, listing.text
+    assert status_response.status_code == 200, status_response.text
+
+    items = listing.json()["items"]
+    if items:
+        detail = client.get(f"/api/discoveries/{items[0]['id']}")
+        assert detail.status_code == 200, detail.text
+        assert detail.json()["id"] == items[0]["id"]
+
+    assert snapshot() == before
