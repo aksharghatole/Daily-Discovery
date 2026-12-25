@@ -14,6 +14,7 @@ if TEST_DB_PATH.exists():
 os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB_PATH}"
 
 import database.db as database_module
+import backend.app.dependencies.database as database_dependency_module
 import backend.app.main as app_module
 from database.models import (
     LearningHistory,
@@ -717,3 +718,50 @@ def test_hosted_shared_discovery_reads_remain_public_without_personal_side_effec
         assert detail.json()["id"] == items[0]["id"]
 
     assert snapshot() == before
+
+
+
+def test_refresh_rejects_a_database_expired_session_even_when_jwt_is_valid():
+    email = "expired.session@example.com"
+    registration = _register(email)
+    assert registration.status_code == 201
+
+    login = client.post(
+        "/api/auth/login",
+        json={"email": email, "password": "StrongPass1"},
+    )
+    assert login.status_code == 200, login.text
+    refresh_token = login.json()["refresh_token"]
+    assert registration.json()["refresh_token"] != refresh_token
+
+    # Use the same session factory as the API dependency so the test mutates
+    # the exact database observed by the refresh endpoint.
+    db = database_dependency_module.create_session_local()()
+    try:
+        user = db.query(User).filter(User.email == email).one()
+        # Expire every persisted session for this synthetic account. The
+        # test database may survive repeated runs, so do not assume insertion
+        # order or attempt to verify unrelated historical token hashes.
+        sessions = db.query(UserSession).filter(UserSession.user_id == user.id).all()
+        assert sessions
+        expired_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+        for session in sessions:
+            session.expires_at = expired_at
+        db.commit()
+        session_count = len(sessions)
+    finally:
+        db.close()
+
+    response = client.post(
+        "/api/auth/refresh",
+        json={"refresh_token": refresh_token},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Refresh token is not active"
+    db = database_dependency_module.create_session_local()()
+    try:
+        user = db.query(User).filter(User.email == email).one()
+        assert db.query(UserSession).filter(UserSession.user_id == user.id).count() == session_count
+    finally:
+        db.close()

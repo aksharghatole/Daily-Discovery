@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from uuid import uuid4
 
 import jwt
 from fastapi import Depends, HTTPException, Request, status
@@ -37,6 +38,7 @@ def _create_token(subject: str, *, expires_delta: timedelta, token_type: str) ->
         "exp": now + expires_delta,
         "iat": now,
         "type": token_type,
+        "jti": str(uuid4()),
     }
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
